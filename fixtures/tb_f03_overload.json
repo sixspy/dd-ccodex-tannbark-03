@@ -1,0 +1,94 @@
+{
+  "case_id": "tannbark-03",
+  "work_order": "鞣制大厅对讲机工段长叮嘱：丙班超载报警未清却合闸运转转鼓",
+  "main_chain": "转鼓超载报警未清除禁合闸运转",
+  "accident_fingerprint": "丙班超载报警未清却合闸运转转鼓",
+  "fixture_name": "超载未清却合闸运转",
+  "chosen_path": "甲",
+  "path_tradeoff": {
+    "甲": "超载清除核验与正式合闸写入同事务落库，失败则正式栏零新增",
+    "乙": "影子合闸匣暂存，正式合闸栏升正前零改，确认后原子升正",
+    "decision": "择甲；不实现影子合闸匣，禁止两路并用"
+  },
+  "lock_name": "超载合闸锁",
+  "shifts": ["甲班", "乙班", "丙班"],
+  "drums": [
+    {
+      "drum_code": "ZG-BING-03",
+      "name": "三号鞣转鼓",
+      "shift": "丙班",
+      "capacity_kg": 1200,
+      "rated_load_kg": 900,
+      "current_load_kg": 1060,
+      "load_pct": 117.8,
+      "switch_state": "分闸",
+      "run_state": "停转",
+      "note": "事故机位：丙班夜班，超载报警未清除即被合闸运转",
+      "fingerprint": "丙班超载报警未清却合闸运转转鼓"
+    },
+    {
+      "drum_code": "ZG-RACE-01",
+      "name": "争用试机转鼓",
+      "shift": "丙班",
+      "capacity_kg": 1200,
+      "rated_load_kg": 900,
+      "current_load_kg": 642,
+      "load_pct": 71.3,
+      "switch_state": "分闸",
+      "run_state": "停转",
+      "note": "争用段专用：负荷正常、无未清报警，用于超载合闸锁双请求",
+      "fingerprint": "超载合闸锁双成"
+    }
+  ],
+  "load_readings": [
+    {
+      "drum_code": "ZG-BING-03",
+      "load_kg": 1015,
+      "load_pct": 112.8,
+      "sampled_at": "2026-12-03T23:20:00+08:00",
+      "source": "转鼓负荷采集",
+      "note": "皮量+浴液偏多"
+    },
+    {
+      "drum_code": "ZG-BING-03",
+      "load_kg": 1060,
+      "load_pct": 117.8,
+      "sampled_at": "2026-12-03T23:40:00+08:00",
+      "source": "转鼓负荷采集",
+      "note": "峰值超载"
+    },
+    {
+      "drum_code": "ZG-RACE-01",
+      "load_kg": 642,
+      "load_pct": 71.3,
+      "sampled_at": "2026-12-03T23:45:00+08:00",
+      "source": "转鼓负荷采集",
+      "note": "正常负荷"
+    }
+  ],
+  "overload_alarms": [
+    {
+      "alarm_code": "ALM-OVL-BING-03",
+      "drum_code": "ZG-BING-03",
+      "shift": "丙班",
+      "load_kg": 1060,
+      "limit_kg": 900,
+      "load_pct": 117.8,
+      "level": "超载",
+      "state": "未清除",
+      "raised_at": "2026-12-03T23:41:00+08:00",
+      "cleared_at": "",
+      "cleared_by": "",
+      "verify_code": "",
+      "clear_note": "",
+      "fingerprint": "丙班超载报警未清却合闸运转转鼓"
+    }
+  ],
+  "close_stamps": [],
+  "race_requests": {
+    "target_drum_code": "ZG-RACE-01",
+    "concurrency": 2,
+    "barrier": true,
+    "must_be": "恰好一成一拒，正式合闸栏仅一行；双成即红"
+  }
+}

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# race_tb_f03_load · tannbark-03 并发双请求脚本无扩展名入口（工单点名）。
+# 实际实现见 race_tb_f03_load.py；优先使用仓库 .venv，否则用系统 python3。
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -x "$DIR/.venv/bin/python" ]; then
+  exec "$DIR/.venv/bin/python" "$DIR/race_tb_f03_load.py" "$@"
+else
+  exec python3 "$DIR/race_tb_f03_load.py" "$@"
+fi

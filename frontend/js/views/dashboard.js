@@ -28,6 +28,19 @@ const ViewDashboard = {
       <span>成革库位</span><span class="sep">→</span>
       <span>裁样发运</span>
     </div>
+    <div class="panel f03-banner">
+      <h3>转鼓超载联锁 · tannbark-03</h3>
+      <p class="chain-line">主链路：转鼓超载报警未清除禁合闸运转</p>
+      <p class="f03-path">本页仅作总览计数，处置与核读请按页序先开「转鼓超载联锁」页、再核「合闸联锁」页；夜班核验不得用总览步进代替通读。</p>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="num" :class="stats.drum_overload_active ? 'text-danger' : 'text-ok'">{{ stats.drum_overload_active || 0 }}</div>
+          <div class="lbl">未清超载报警</div>
+        </div>
+        <div class="stat-card"><div class="num">{{ stats.drum_close_stamps || 0 }}</div><div class="lbl">正式合闸戳</div></div>
+        <div class="stat-card"><div class="num">{{ stats.drum_units || 0 }}</div><div class="lbl">转鼓台账</div></div>
+      </div>
+    </div>
     <div class="panel">
       <h3>台账概览</h3>
       <div class="stat-grid">

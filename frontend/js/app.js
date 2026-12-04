@@ -2,6 +2,8 @@ const { createApp, ref, computed } = Vue;
 
 createApp({
   components: {
+    ViewDrum,
+    ViewInterlock,
     ViewDashboard,
     ViewHides,
     ViewPickle,
@@ -15,11 +17,13 @@ createApp({
   },
   setup() {
     const user = ref(null);
-    const page = ref("dashboard");
+    const page = ref("drum");
     const msg = ref("");
     const loginForm = ref({ username: "tanner", password: "bark-demo" });
 
     const pages = [
+      { id: "drum", name: "转鼓超载联锁", step: null },
+      { id: "interlock", name: "合闸联锁", step: null },
       { id: "dashboard", name: "总览", step: 0 },
       { id: "hides", name: "生皮入池", step: 1 },
       { id: "pickle", name: "浸酸测值", step: 2 },
@@ -95,6 +99,9 @@ createApp({
           </button>
         </nav>
         <div class="step-hint">
+          主闸（tannbark-03）：转鼓超载报警未清除禁合闸运转；页序先转鼓页、再核联锁页。
+        </div>
+        <div class="step-hint">
           主骨：入池 → 浸酸 → 封存 → 结批 → 检厚 → 库位 → 发运扣面积
         </div>
       </aside>
@@ -106,7 +113,9 @@ createApp({
         </header>
         <div class="content">
           <div v-if="msg" class="msg" style="margin-bottom:12px">{{ msg }}</div>
-          <ViewDashboard v-if="page==='dashboard'" @msg="onMsg"/>
+          <ViewDrum v-if="page==='drum'" :can-write="canWrite" @msg="onMsg" @goto="page = $event"/>
+          <ViewInterlock v-else-if="page==='interlock'" :can-write="canWrite" @msg="onMsg" @goto="page = $event"/>
+          <ViewDashboard v-else-if="page==='dashboard'" @msg="onMsg"/>
           <ViewHides v-else-if="page==='hides'" :can-write="canWrite" @msg="onMsg"/>
           <ViewPickle v-else-if="page==='pickle'" :can-write="canWrite" @msg="onMsg"/>
           <ViewSeal v-else-if="page==='seal'" :can-write="canWrite" @msg="onMsg"/>

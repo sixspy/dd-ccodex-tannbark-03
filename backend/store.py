@@ -23,6 +23,8 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(str(p), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # 并发双请求争用同一把「超载合闸锁」时，写锁等待而非立即 database is locked
+    conn.execute("PRAGMA busy_timeout = 8000")
     return conn
 
 
@@ -220,6 +222,70 @@ CREATE TABLE IF NOT EXISTS meta_flags (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- tannbark-03 · 转鼓超载联锁（甲路径：核验与正式合闸写入同事务）
+CREATE TABLE IF NOT EXISTS drum_units (
+  id INTEGER PRIMARY KEY,
+  drum_code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  shift TEXT NOT NULL DEFAULT '',
+  capacity_kg REAL NOT NULL DEFAULT 0,
+  rated_load_kg REAL NOT NULL DEFAULT 0,
+  current_load_kg REAL NOT NULL DEFAULT 0,
+  load_pct REAL NOT NULL DEFAULT 0,
+  switch_state TEXT NOT NULL DEFAULT '分闸',
+  run_state TEXT NOT NULL DEFAULT '停转',
+  status TEXT NOT NULL DEFAULT '正常',
+  fingerprint TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS drum_load_readings (
+  id INTEGER PRIMARY KEY,
+  drum_id INTEGER NOT NULL REFERENCES drum_units(id),
+  load_kg REAL NOT NULL,
+  load_pct REAL NOT NULL DEFAULT 0,
+  sampled_at TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT '负荷采集',
+  note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS drum_overload_alarms (
+  id INTEGER PRIMARY KEY,
+  alarm_code TEXT NOT NULL UNIQUE,
+  drum_id INTEGER NOT NULL REFERENCES drum_units(id),
+  shift TEXT NOT NULL DEFAULT '',
+  load_kg REAL NOT NULL DEFAULT 0,
+  limit_kg REAL NOT NULL DEFAULT 0,
+  load_pct REAL NOT NULL DEFAULT 0,
+  level TEXT NOT NULL DEFAULT '超载',
+  state TEXT NOT NULL DEFAULT '未清除',
+  raised_at TEXT NOT NULL,
+  cleared_at TEXT NOT NULL DEFAULT '',
+  cleared_by TEXT NOT NULL DEFAULT '',
+  verify_code TEXT NOT NULL DEFAULT '',
+  clear_note TEXT NOT NULL DEFAULT '',
+  fingerprint TEXT NOT NULL DEFAULT ''
+);
+
+-- 正式合闸栏：甲路径下只有核验通过且同事务写入成功才会新增行
+CREATE TABLE IF NOT EXISTS drum_close_stamps (
+  id INTEGER PRIMARY KEY,
+  stamp_code TEXT NOT NULL UNIQUE,
+  drum_id INTEGER NOT NULL REFERENCES drum_units(id),
+  alarm_id INTEGER REFERENCES drum_overload_alarms(id),
+  lock_name TEXT NOT NULL DEFAULT '超载合闸锁',
+  holder_token TEXT NOT NULL DEFAULT '',
+  operator TEXT NOT NULL DEFAULT '',
+  actor_username TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT '转鼓页',
+  boundary TEXT NOT NULL DEFAULT 'jia-same-tx',
+  state TEXT NOT NULL DEFAULT '正式',
+  requested_at TEXT NOT NULL,
+  committed_at TEXT NOT NULL
+);
 """
 
 
@@ -300,4 +366,11 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
         "passed_gauge": int(pass_g),
         "bins": cnt("leather_bins"),
         "cut_orders": cnt("cut_ship_orders"),
+        "drum_units": cnt("drum_units"),
+        "drum_overload_active": int(
+            conn.execute(
+                "SELECT COUNT(*) FROM drum_overload_alarms WHERE state='未清除'"
+            ).fetchone()[0]
+        ),
+        "drum_close_stamps": cnt("drum_close_stamps"),
     }

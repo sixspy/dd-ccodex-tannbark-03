@@ -68,6 +68,16 @@ const BarkApi = (() => {
     cutCreate: (body) => req("/api/cut/orders", { method: "POST", body: JSON.stringify(body) }),
     cutShip: (id) => req(`/api/cut/orders/${id}/ship`, { method: "POST" }),
     ledger: (lotId) => req(`/api/hides/lots/${lotId}/ledger`),
+    locks: () => req("/api/mutex/locks"),
+    drums: () => req("/api/drums"),
+    drumDetail: (id) => req(`/api/drums/${id}`),
+    drumLoad: (id, body) => req(`/api/drums/${id}/load`, { method: "POST", body: JSON.stringify(body) }),
+    drumClearAlarm: (id, body) =>
+      req(`/api/drums/${id}/overload/clear`, { method: "POST", body: JSON.stringify(body) }),
+    drumClose: (id, body) =>
+      req(`/api/drums/${id}/close`, { method: "POST", body: JSON.stringify(body || {}) }),
+    drumStamps: () => req("/api/drum/close-stamps"),
+    drumOverloadLocks: () => req("/api/drum/overload-locks"),
     stubsPh: () => req("/api/stubs/ph"),
     stubsTemp: (vatCode) =>
       req("/api/stubs/bath-temp" + (vatCode ? `?vat_code=${encodeURIComponent(vatCode)}` : "")),

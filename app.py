@@ -15,6 +15,9 @@ from backend import (
     bin_flow,
     cut_ship_flow,
     domain_ref,
+    drum_close_flow,
+    drum_load_flow,
+    drum_lock_flow,
     gauge_flow,
     hide_flow,
     identity,
@@ -145,6 +148,23 @@ class CutOrderBody(BaseModel):
     ship_to: str = ""
 
 
+class DrumCloseBody(BaseModel):
+    channel: str = "转鼓页"
+    request_token: str | None = None
+
+
+class DrumClearAlarmBody(BaseModel):
+    alarm_code: str
+    verify_code: str
+    note: str = ""
+
+
+class DrumLoadBody(BaseModel):
+    load_kg: float
+    source: str = "人工"
+    note: str = ""
+
+
 @app.get("/api/health")
 def health():
     s = store.stats(conn())
@@ -163,6 +183,7 @@ def meta():
         "invariants": [
             "未封存鞣液配方禁止开正式鞣制结批",
             "未合格厚度检禁止裁样发运扣面积",
+            "转鼓超载报警未清除禁合闸运转",
         ],
         "stats": store.stats(conn()),
     }
@@ -487,6 +508,116 @@ def api_temp_stub(authorization: str | None = Header(None), x_token: str | None 
 def api_locks(authorization: str | None = Header(None), x_token: str | None = Header(None)):
     _user(authorization, x_token)
     return {"ok": True, "items": mutex.list_locks(conn())}
+
+
+# ---------------------------------------------------------------------------
+# tannbark-03 · 转鼓超载联锁（主链路：转鼓超载报警未清除禁合闸运转）
+# 转鼓域路由使用每请求独立连接，保证并发双请求在同一库上真实争用
+# 「超载合闸锁」；写权限仍只授予非只读账号（tanner），账号与库路径不变。
+# ---------------------------------------------------------------------------
+
+def _drum_user(
+    authorization: str | None,
+    x_token: str | None,
+    write: bool = False,
+) -> tuple[sqlite3.Connection, dict]:
+    c = store.connect()
+    try:
+        user = identity.require(c, _token(authorization, x_token), write=write)
+    except Exception:
+        c.close()
+        raise
+    return c, user
+
+
+@app.get("/api/drums")
+def api_drum_list(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    c, _user = _drum_user(authorization, x_token)
+    try:
+        return {"ok": True, "items": drum_load_flow.list_drum_views(c)}
+    finally:
+        c.close()
+
+
+@app.get("/api/drums/{drum_id}")
+def api_drum_detail(drum_id: int, authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    c, _user = _drum_user(authorization, x_token)
+    try:
+        return {"ok": True, "item": drum_load_flow.drum_page_view(c, drum_id=drum_id)}
+    finally:
+        c.close()
+
+
+@app.post("/api/drums/{drum_id}/load")
+def api_drum_load(
+    drum_id: int,
+    body: DrumLoadBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    c, user = _drum_user(authorization, x_token, write=True)
+    try:
+        item = drum_load_flow.record_load(
+            c, user, drum_id=drum_id, load_kg=body.load_kg,
+            source=body.source, note=body.note,
+        )
+        return {"ok": True, "item": item}
+    finally:
+        c.close()
+
+
+@app.post("/api/drums/{drum_id}/overload/clear")
+def api_drum_clear_alarm(
+    drum_id: int,
+    body: DrumClearAlarmBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    c, user = _drum_user(authorization, x_token, write=True)
+    try:
+        item = drum_load_flow.verify_clear_overload(
+            c, user, alarm_code=body.alarm_code, verify_code=body.verify_code,
+            note=body.note, drum_id=drum_id,
+        )
+        return {"ok": True, "item": item}
+    finally:
+        c.close()
+
+
+@app.post("/api/drums/{drum_id}/close")
+def api_drum_close(
+    drum_id: int,
+    body: DrumCloseBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    c, user = _drum_user(authorization, x_token, write=True)
+    try:
+        result = drum_close_flow.close_drum(
+            c, user, drum_id=drum_id, channel=body.channel,
+            request_token=body.request_token,
+        )
+        return {"ok": True, **result}
+    finally:
+        c.close()
+
+
+@app.get("/api/drum/close-stamps")
+def api_drum_close_stamps(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    c, _user = _drum_user(authorization, x_token)
+    try:
+        return {"ok": True, "items": drum_load_flow.list_stamps(c)}
+    finally:
+        c.close()
+
+
+@app.get("/api/drum/overload-locks")
+def api_drum_overload_locks(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    c, _user = _drum_user(authorization, x_token)
+    try:
+        return {"ok": True, "items": drum_lock_flow.list_close_locks(c)}
+    finally:
+        c.close()
 
 
 @app.get("/api/handbook")
